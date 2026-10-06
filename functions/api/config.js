@@ -23,10 +23,9 @@ export async function onRequestGet(context) {
   const { env } = context;
 
   const supabaseUrl = env.SUPABASE_URL ?? '';
-  const publishableKey = env.SUPABASE_PUBLISHABLE_KEY ?? '';
   const secretKey = env.SUPABASE_SECRET_KEY ?? '';
 
-  if (!supabaseUrl || !publishableKey || !secretKey) {
+  if (!supabaseUrl || !secretKey) {
     return new Response(JSON.stringify({ error: 'server misconfigured' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
@@ -94,8 +93,6 @@ export async function onRequestGet(context) {
   }
 
   const config = {
-    supabaseUrl,
-    supabasePublishableKey: publishableKey,
     defaultLang: 'zh',
     settings: {
       showHistory: settings.show_history === 'true',
@@ -130,7 +127,7 @@ export async function onRequestGet(context) {
       content: m.content,
       created_at: m.created_at,
       nickname: m.visitors?.nickname || null,
-      avatar_url: m.visitors?.avatar_url || null,
+      avatar_url: normalizeHttpUrl(m.visitors?.avatar_url) || null,
     })) : [],
   };
 
@@ -140,4 +137,13 @@ export async function onRequestGet(context) {
       'Cache-Control': 'no-cache',
     },
   });
+}
+
+function normalizeHttpUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+  } catch {
+    return '';
+  }
 }

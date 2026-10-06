@@ -1,58 +1,32 @@
 // js/supabase.js
-// 数据库操作封装
-// 用户操作：直接调用 Supabase REST API（publishable key）
-// 管理员操作：通过 /api/admin 代理（secret key 在服务端）
+// API 操作封装。所有数据库访问都通过 Cloudflare Pages Functions 代理，
+// service key 只存在于服务端。
 
 const DB = (() => {
 
-  function _headers() {
-    return {
-      'Content-Type': 'application/json',
-      'apikey': CONFIG.supabase.publishableKey,
-      'Authorization': `Bearer ${CONFIG.supabase.publishableKey}`,
-    };
-  }
-
-  async function _get(path, params = {}) {
-    const qs = new URLSearchParams(params).toString();
-    const res = await fetch(`${CONFIG.supabase.url}/rest/v1/${path}${qs ? '?' + qs : ''}`, {
-      headers: _headers(),
-    });
-    if (!res.ok) throw new Error(await res.text());
-    return res.json();
-  }
-
-  async function _post(path, body) {
-    const res = await fetch(`${CONFIG.supabase.url}/rest/v1/${path}`, {
-      method: 'POST',
-      headers: { ..._headers(), 'Prefer': 'return=representation' },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw new Error(await res.text());
-    return res.json();
-  }
-
-  async function _patch(path, params, body) {
-    const qs = new URLSearchParams(params).toString();
-    const res = await fetch(`${CONFIG.supabase.url}/rest/v1/${path}?${qs}`, {
-      method: 'PATCH',
-      headers: { ..._headers(), 'Prefer': 'return=representation' },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw new Error(await res.text());
-    return res.json();
-  }
-
   // ── 访客相关 ──────────────────────────────────────────────
 
+  async function ensureVisitor(visitorId = '') {
+    const res = await fetch(`/api/visitor?action=ensure`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(visitorId ? { visitorId } : {}),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      const err = new Error(data.error ?? 'visitor call failed');
+      err.status = res.status;
+      throw err;
+    }
+    return data.data;
+  }
+
   async function createVisitor() {
-    const data = await _post('visitors', {});
-    return data[0];
+    return ensureVisitor();
   }
 
   async function getVisitor(id) {
-    const data = await _get('visitors', { id: `eq.${id}`, select: '*' });
-    return data[0] ?? null;
+    return ensureVisitor(id);
   }
 
   async function updateCard(visitorId, { nickname, avatarUrl, bio }) {
@@ -61,15 +35,13 @@ const DB = (() => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ visitorId, nickname, avatarUrl, bio }),
     });
-    return res.json();
-  }
-
-  async function isBlocked(visitorId) {
-    const data = await _get('visitors', {
-      id: `eq.${visitorId}`,
-      select: 'is_blocked',
-    });
-    return data[0]?.is_blocked ?? false;
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      const err = new Error(data.error ?? 'visitor card update failed');
+      err.status = res.status;
+      throw err;
+    }
+    return data;
   }
 
   // ── 消息相关 ──────────────────────────────────────────────
@@ -92,11 +64,10 @@ const DB = (() => {
   }
 
   async function getMyMessages(visitorId) {
-    return _get('messages', {
-      visitor_id: `eq.${visitorId}`,
-      select: '*',
-      order: 'created_at.asc',
-    });
+    const res = await fetch(`/api/history?visitorId=${encodeURIComponent(visitorId)}`);
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error ?? 'history fetch failed');
+    return data;
   }
 
   // ── 管理员操作（通过 /api/admin 代理，不需要 secret key）──
@@ -153,9 +124,13 @@ const DB = (() => {
     return _adminCall('deleteReply', { replyId });
   }
 
-  // 用户端：获取某条消息的回复（用公开 key）
-  async function getReplies(messageId) {
-    return _get(`replies?message_id=eq.${messageId}&order=created_at.asc`);
+  // 用户端：获取某条消息的回复（通过 /api/history 净化返回）
+  async function getReplies(visitorId, messageId) {
+    const params = new URLSearchParams({ visitorId, messageId });
+    const res = await fetch(`/api/history?${params}`);
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error ?? 'replies fetch failed');
+    return data;
   }
 
   async function adminGetBlockedWords() {
@@ -203,7 +178,7 @@ const DB = (() => {
   }
 
   return {
-    createVisitor, getVisitor, isBlocked, updateCard,
+    createVisitor, getVisitor, updateCard,
     sendMessage, getMyMessages, getReplies,
     adminGetAllMessages, adminGetStats, adminGetVisitorStats,
     adminMarkRead, adminBlockVisitor, adminBlockMessage, adminSaveNote,

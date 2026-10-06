@@ -40,6 +40,7 @@
 !/functions/api/admin.js
 !/functions/api/auth.js
 !/functions/api/config.js
+!/functions/api/history.js
 !/functions/api/keepalive.js
 !/functions/api/message.js
 !/functions/api/visitor.js

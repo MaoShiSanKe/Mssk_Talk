@@ -3,12 +3,6 @@
 // 所有配置在运行时从 /api/config 获取（由 CF Pages Functions 提供）
 
 const CONFIG = {
-  // 运行时从服务端填充，初始为空
-  supabase: {
-    url: '',
-    publishableKey: '',
-  },
-
   defaultLang: 'zh',
 
   // settings 默认值，init() 后会被服务端覆盖
@@ -43,8 +37,6 @@ const CONFIG = {
     const res = await fetch('/api/config');
     if (!res.ok) throw new Error('无法加载配置');
     const remote = await res.json();
-    this.supabase.url = remote.supabaseUrl;
-    this.supabase.publishableKey = remote.supabasePublishableKey;
     this.defaultLang = remote.defaultLang ?? 'zh';
     if (remote.settings) this.settings = { ...this.settings, ...remote.settings };
     if (remote.featuredBubbles) this.featuredBubbles = remote.featuredBubbles;

@@ -9,18 +9,29 @@ const Visitor = (() => {
   async function init() {
     const stored = localStorage.getItem(CONFIG.storage.visitorId);
     if (stored) {
-      // 验证是否在数据库中存在
-      const visitor = await DB.getVisitor(stored).catch(() => null);
-      if (visitor) {
-        _id = stored;
-        return _id;
+      try {
+        const visitor = await DB.getVisitor(stored);
+        if (visitor?.id) {
+          _id = visitor.id;
+          if (_id !== stored) localStorage.setItem(CONFIG.storage.visitorId, _id);
+          return _id;
+        }
+      } catch (err) {
+        if (err?.status && err.status >= 500) {
+          _id = stored;
+          return _id;
+        }
       }
-      // 存在但数据库找不到，清除旧值重新创建
       localStorage.removeItem(CONFIG.storage.visitorId);
     }
-    // 新建访客
-    const visitor = await DB.createVisitor();
-    if (!visitor?.id) throw new Error('createVisitor returned empty');
+
+    let visitor = null;
+    try {
+      visitor = await DB.createVisitor();
+    } catch {
+      localStorage.removeItem(CONFIG.storage.visitorId);
+    }
+    if (!visitor?.id) throw new Error('ensureVisitor returned empty');
     _id = visitor.id;
     localStorage.setItem(CONFIG.storage.visitorId, _id);
     return _id;
