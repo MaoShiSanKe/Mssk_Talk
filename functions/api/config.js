@@ -78,7 +78,7 @@ export async function onRequestGet(context) {
       const need = featuredCount - bubbles.length;
       const featuredIds = new Set(bubbles.map(m => m.id));
       const poolRes = await fetch(
-        `${supabaseUrl}/rest/v1/messages?is_blocked=eq.false&is_word_blocked=eq.false&select=id,content&order=created_at.desc&limit=200`,
+        `${supabaseUrl}/rest/v1/messages?is_public=eq.true&is_blocked=eq.false&is_word_blocked=eq.false&select=id,content&order=created_at.desc&limit=200`,
         { headers: dbHeaders }
       );
       const pool = await poolRes.json();
