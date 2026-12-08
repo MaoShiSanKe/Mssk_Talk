@@ -318,11 +318,11 @@ async function notifyUserReply(env, toEmail, replyContent, originalContent) {
           <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px;">
             <h2 style="color:#5c4a3a;">你的留言收到了回复</h2>
             <div style="background:#f7f5f0;border-radius:8px;padding:16px;margin:16px 0;color:#8a8078;font-size:0.9em;">
-              <p style="margin:0;white-space:pre-wrap;">${originalContent}</p>
+              <p style="margin:0;white-space:pre-wrap;">${escapeHtml(originalContent)}</p>
             </div>
             <p style="margin-bottom:8px;font-weight:500;">回复：</p>
             <div style="background:#fff;border-left:3px solid #5c4a3a;padding:16px;border-radius:0 8px 8px 0;">
-              <p style="margin:0;white-space:pre-wrap;">${replyContent}</p>
+              <p style="margin:0;white-space:pre-wrap;">${escapeHtml(replyContent)}</p>
             </div>
           </div>
         `,
@@ -336,4 +336,13 @@ function json(data, status = 200) {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
+}
+
+function escapeHtml(str = '') {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
